@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#151a3a">
+<title>فقاعات فتووح</title>
+<style>
+  :root{
+    --bg1:#0d1230; --bg2:#1b2350; --gold:#ffd166; --cyan:#62eaff; --pink:#ff79bd;
+    --green:#72f1b8; --ink:#0b1030;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;min-height:100%;overscroll-behavior:none}
+  body{
+    background:radial-gradient(circle at 50% -10%, #33418a 0%, #151c46 45%, #070a1c 100%);
+    color:#fff; font-family:"Tajawal","Cairo","Segoe UI",Tahoma,Arial,sans-serif;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+    min-height:100vh; padding:10px 10px 18px; gap:8px;
+    user-select:none; -webkit-user-select:none;
+  }
+  header{width:100%;max-width:520px;text-align:center}
+  h1{margin:2px 0 0;font-size:clamp(22px,6vw,30px);color:var(--gold);letter-spacing:0;
+     text-shadow:0 0 18px rgba(255,209,102,.45)}
+  .hud{width:100%;max-width:520px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+  .pill{
+    background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14);
+    border-radius:999px; padding:5px 12px; font-size:13px; font-weight:700;
+    display:flex; gap:6px; align-items:center; min-width:88px; justify-content:center;
+  }
+  .pill b{color:var(--cyan)}
+  .stage{position:relative;width:100%;max-width:520px}
+  canvas{display:block;width:100%;height:auto;border-radius:20px;
+    box-shadow:0 18px 50px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.08);
+    touch-action:none;background:#0b1030}
+  .overlay{
+    position:absolute; inset:0; border-radius:20px; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:12px; text-align:center; padding:22px;
+    background:rgba(8,12,32,.82); backdrop-filter:blur(4px);
+  }
+  .overlay.hidden{display:none}
+  .overlay h2{margin:0;font-size:clamp(24px,7vw,34px);color:var(--gold)}
+  .overlay p{margin:0;color:#cdd7ff;font-size:15px;line-height:1.7;max-width:340px}
+  .btn{
+    border:0;border-radius:14px;padding:12px 26px;font-size:16px;font-weight:800;cursor:pointer;
+    color:#11152f;background:linear-gradient(135deg,var(--gold),#ff9d65);
+    box-shadow:0 5px 0 #92552f; transition:transform .08s;
+    font-family:inherit;
+  }
+  .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #92552f}
+  .btn.alt{background:linear-gradient(135deg,#75edff,#a29bff);box-shadow:0 5px 0 #4854a0;color:#0b1030}
+  .btn.small{padding:8px 16px;font-size:13px}
+  .row-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .legend{font-size:12px;color:#aab5e6;text-align:center;max-width:520px;line-height:1.7}
+  .toast{
+    position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) scale(.8);
+    font-weight:900;font-size:30px;color:var(--gold);opacity:0;pointer-events:none;
+    text-shadow:0 0 22px rgba(255,180,60,.7);transition:opacity .18s,transform .18s;
+    white-space:nowrap;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+</style>
+</head>
+<body>
+<header><h1>فقاعات فتووح</h1></header>
+
+<div class="hud">
+  <div class="pill">النقاط <b id="score">0</b></div>
+  <div class="pill">العالم <b id="level">1</b></div>
+  <div class="pill">الأفضل <b id="best">0</b></div>
+</div>
+
+<div class="stage">
+  <canvas id="canvas" width="480" height="780"></canvas>
+  <div class="toast" id="toast"></div>
+  <div class="overlay" id="overlayStart">
+    <h2>فقاعات فتووح</h2>
+    <p>صوّب الفقاعة نحو الفقاعات التي من نفس لونها: ثلاثة فأكثر تنفجر، وما يتعلّق بها يسقط معها.</p>
+    <button class="btn" id="btnStart">ابدأ اللعب</button>
+    <div class="row-btns">
+      <button class="btn small alt" id="btnHow">كيف ألعب؟</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="overlayPause">
+    <h2>اللعبة متوقفة</h2>
+    <div class="row-btns">
+      <button class="btn" id="btnResume">متابعة</button>
+      <button class="btn small alt" id="btnRestartP">إعادة البدء</button>
+    </div>
+  </div>
+  <div class="overlay hidden" id="overlayOver">
+    <h2>انتهت اللعبة</h2>
+    <p id="overText"></p>
+    <button class="btn" id="btnRetry">العب مرة أخرى</button>
+  </div>
+  <div class="overlay hidden" id="overlayWin">
+    <h2>أنهيت العالم!</h2>
+    <p id="winText"></p>
+    <button class="btn" id="btnNext">العالم التالي</button>
+  </div>
+</div>
+
+<div class="row-btns">
+  <button class="btn small alt" id="btnPause">إيقاف مؤقت</button>
+  <button class="btn small alt" id="btnSwap">تبديل الفقاعة</button>
+  <button class="btn small alt" id="btnSound">الصوت: يعمل</button>
+</div>
+
+<div class="legend">اسحب بإصبعك للتصويب واترك لتطلق الفقاعة — على الكمبيوتر: حرّك الفأرة وانقر، أو استخدم الأسهم والمسافة.</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============ الإعدادات ============ */
+  var W = 480, H = 780;
+  var COLS = 11;
+  var R = 21;
+  var MARGIN = (W - COLS * R * 2) / 2; // 9
+  var ROW_H = Math.round(R * Math.sqrt(3) * 100) / 100; // ~36.37
+  var TOP = 64;
+  var DEADLINE = H - 150;
+  var SHOOTER = { x: W / 2, y: H - 54 };
+  var SHOT_SPEED = 13;
+  var BOARD_ROWS = 16;
+  var COLORS = ["#ff5c8a", "#ffc93c", "#46d3ff", "#7bf07b", "#c78bff", "#ff8a45"];
+
+  var canvas = document.getElementById("canvas");
+  var ctx = canvas.getContext("2d");
+
+  /* ============ الحالة ============ */
+  var state = {
+    running: false,
+    paused: false,
+    over: false,
+    score: 0,
+    level: 1,
+    best: Number(localStorage.getItem("fatouh_bubbles_best") || 0),
+    grid: [],
+    rows: 0,
+    colorsInPlay: 4,
+    current: 0,
+    next: 0,
+    shot: null,
+    aiming: false,
+    aimX: W / 2,
+    aimY: H / 2,
+    falling: [],
+    particles: [],
+    shake: 0,
+    toastTimer: 0,
+    combo: 0,
+    time: 0,
+    sound: true
+  };
+
+  /* ============ الصوت ============ */
+  var audioCtx = null;
+  function beep(freq, dur, type, vol) {
+    if (!state.sound) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = type || "sine";
+      o.frequency.value = freq;
+      g.gain.value = vol || 0.06;
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + (dur || 0.12));
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + (dur || 0.12));
+    } catch (e) { /* تجاهل */ }
+  }
+
+  /* ============ أدوات الهندسة ============ */
+  function cellX(row, col) {
+    return MARGIN + R + col * R * 2 + (row % 2 ? R : 0);
+  }
+  function cellY(row) { return TOP + R + row * ROW_H; }
+  function rowCols(row) { return row % 2 ? COLS - 1 : COLS; }
+
+  function neighbors(row, col) {
+    var out = [];
+    var odd = row % 2 === 1;
+    var deltas = odd
+      ? [[0, -1], [0, 1], [-1, -1], [-1, 0], [1, -1], [1, 0]]
+      : [[0, -1], [0, 1], [-1, 0], [-1, 1], [1, 0], [1, 1]];
+    for (var i = 0; i < deltas.length; i++) {
+      var r = row + deltas[i][0];
+      var c = col + deltas[i][1];
+      if (r >= 0 && r < state.rows && c >= 0 && c < rowCols(r)) out.push([r, c]);
+    }
+    return out;
+  }
+
+  /* ============ بدء عالم ============ */
+  function newGrid() {
+    var rows = BOARD_ROWS;
+    var filled = 5 + Math.min(4, state.level - 1);
+    state.rows = rows;
+    state.grid = [];
+    for (var r = 0; r < rows; r++) {
+      var row = [];
+      for (var c = 0; c < rowCols(r); c++) row.push(null);
+      state.grid.push(row);
+    }
+    // عدد الألوان يزيد مع العوالم
+    state.colorsInPlay = Math.min(COLORS.length, 3 + Math.floor((state.level - 1) / 2));
+    for (r = 0; r < filled; r++) {
+      for (c = 0; c < rowCols(r); c++) {
+        // ترك بعض الفراغات في الصفوف الأخيرة لتصبح الخريطة ألطف
+        if (r >= filled - 2 && Math.random() < 0.25) continue;
+        state.grid[r][c] = Math.floor(Math.random() * state.colorsInPlay);
+      }
+    }
+    // ضمان عدم وجود تجمعات جاهزة للانفجار من البداية
+    cleanupInitial();
+  }
+
+  function cleanupInitial() {
+    var guard = 0;
+    while (guard++ < 200) {
+      var changed = false;
+      for (var r = 0; r < state.rows && !changed; r++) {
+        for (var c = 0; c < rowCols(r) && !changed; c++) {
+          var v = state.grid[r][c];
+          if (v === null) continue;
+          var cluster = findCluster(r, c);
+          if (cluster.length >= 3) {
+            var cell = cluster[cluster.length - 1];
+            state.grid[cell[0]][cell[1]] = Math.floor(Math.random() * state.colorsInPlay);
+            changed = true;
+          }
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  function newShot() { return Math.floor(Math.random() * state.colorsInPlay); }
+
+  /* ============ البحث عن التجمعات ============ */
+  function findCluster(r0, c0) {
+    var color = state.grid[r0][c0];
+    if (color === null) return [];
+    var seen = {};
+    var out = [];
+    var stack = [[r0, c0]];
+    seen[r0 + "," + c0] = true;
+    while (stack.length) {
+      var cur = stack.pop();
+      out.push(cur);
+      var nb = neighbors(cur[0], cur[1]);
+      for (var i = 0; i < nb.length; i++) {
+        var r = nb[i][0], c = nb[i][1];
+        var key = r + "," + c;
+        if (seen[key]) continue;
+        if (state.grid[r][c] === color) {
+          seen[key] = true;
+          stack.push([r, c]);
+        }
+      }
+    }
+    return out;
+  }
+
+  function findFloating() {
+    var seen = {};
+    var stack = [];
+    for (var c = 0; c < rowCols(0); c++) {
+      if (state.grid[0][c] !== null) { seen["0," + c] = true; stack.push([0, c]); }
+    }
+    while (stack.length) {
+      var cur = stack.pop();
+      var nb = neighbors(cur[0], cur[1]);
+      for (var i = 0; i < nb.length; i++) {
+        var r = nb[i][0], cc = nb[i][1];
+        var key = r + "," + cc;
+        if (seen[key]) continue;
+        if (state.grid[r][cc] !== null) { seen[key] = true; stack.push([r, cc]); }
+      }
+    }
+    var floating = [];
+    for (var rr = 0; rr < state.rows; rr++) {
+      for (var k = 0; k < rowCols(rr); k++) {
+        if (state.grid[rr][k] !== null && !seen[rr + "," + k]) floating.push([rr, k]);
+      }
+    }
+    return floating;
+  }
+
+  function countBubbles() {
+    var n = 0;
+    for (var r = 0; r < state.rows; r++) for (var c = 0; c < rowCols(r); c++) if (state.grid[r][c] !== null) n++;
+    return n;
+  }
+
+  /* ============ إطلاق الفقاعة ============ */
+  function shoot() {
+    if (!state.running || state.paused || state.over || state.shot) return;
+    var dx = state.aimX - SHOOTER.x;
+    var dy = state.aimY - SHOOTER.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    // حدّ زاوية الإطلاق إلى الأعلى
+    var maxAngle = 1.32; // ~75 درجة
+    var ang = Math.atan2(dy, dx);
+    var up = -Math.PI / 2;
+    var diff = ang - up;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (diff > maxAngle) diff = maxAngle;
+    if (diff < -maxAngle) diff = -maxAngle;
+    var a = up + diff;
+    state.shot = {
+      x: SHOOTER.x, y: SHOOTER.y,
+      vx: Math.cos(a) * SHOT_SPEED, vy: Math.sin(a) * SHOT_SPEED,
+      color: state.current
+    };
+    beep(520 + state.current * 70, 0.09, "triangle", 0.05);
+  }
+
+  function updateShot(dt) {
+    var s = state.shot;
+    if (!s) return;
+    var steps = Math.ceil(SHOT_SPEED * dt / 4);
+    for (var i = 0; i < steps; i++) {
+      s.x += s.vx * dt / steps;
+      s.y += s.vy * dt / steps;
+      if (s.x < MARGIN + R) { s.x = MARGIN + R; s.vx *= -1; beep(320, 0.04, "square", 0.03); }
+      if (s.x > W - MARGIN - R) { s.x = W - MARGIN - R; s.vx *= -1; beep(320, 0.04, "square", 0.03); }
+      if (s.y < TOP + R) { land(s); return; }
+      if (hitsBubble(s)) { land(s); return; }
+    }
+  }
+
+  function hitsBubble(s) {
+    for (var r = 0; r < state.rows; r++) {
+      for (var c = 0; c < rowCols(r); c++) {
+        if (state.grid[r][c] === null) continue;
+        var dx = s.x - cellX(r, c), dy = s.y - cellY(r);
+        var d = dx * dx + dy * dy;
+        if (d < (R * 2 * 0.92) * (R * 2 * 0.92)) return true;
+      }
+    }
+    return false;
+  }
+
+  function findSnapCell(x, y) {
+    var best = null, bestD = Infinity;
+    for (var r = 0; r < state.rows; r++) {
+      for (var c = 0; c < rowCols(r); c++) {
+        if (state.grid[r][c] !== null) continue;
+        // يجب أن تكون الخلية متصلة بفقاعة أو بالصف الأول
+        var anchored = (r === 0);
+        if (!anchored) {
+          var nb = neighbors(r, c);
+          for (var i = 0; i < nb.length; i++) {
+            var nr = nb[i][0], nc = nb[i][1];
+            if (nr < state.rows && state.grid[nr][nc] !== null) { anchored = true; break; }
+          }
+        }
+        if (!anchored) continue;
+        var cx = cellX(r, c), cy = cellY(r);
+        var d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+        if (d < bestD) { bestD = d; best = [r, c]; }
+      }
+    }
+    return best;
+  }
+
+  function land(s) {
+    state.shot = null;
+    var cell = findSnapCell(s.x, s.y);
+    if (!cell) { gameOver(); return; }
+    var r = cell[0], c = cell[1];
+    state.grid[r][c] = s.color;
+
+    var cluster = findCluster(r, c);
+    if (cluster.length >= 3) {
+      var gained = 0;
+      for (var i = 0; i < cluster.length; i++) {
+        var cr = cluster[i][0], cc = cluster[i][1];
+        burst(cellX(cr, cc), cellY(cr), state.grid[cr][cc]);
+        state.grid[cr][cc] = null;
+        gained += 10;
+      }
+      state.combo++;
+      gained += cluster.length * 5;
+      addScore(gained);
+      beep(660 + Math.min(6, cluster.length) * 60, 0.14, "sine", 0.07);
+      showToast("+" + gained + (state.combo > 1 ? " ×" + state.combo : ""));
+
+      // إسقاط المتعلّق
+      var floating = findFloating();
+      if (floating.length) {
+        for (var j = 0; j < floating.length; j++) {
+          var fr = floating[j][0], fc = floating[j][1];
+          state.falling.push({
+            x: cellX(fr, fc), y: cellY(fr), vx: (Math.random() - 0.5) * 60,
+            vy: 40 + Math.random() * 60, color: state.grid[fr][fc], rot: 0,
+            vr: (Math.random() - 0.5) * 4
+          });
+          state.grid[fr][fc] = null;
+        }
+        var bonus = floating.length * 20;
+        addScore(bonus);
+        showToast("إسقاط! +" + bonus);
+        beep(420, 0.2, "triangle", 0.07);
+      }
+    } else {
+      state.combo = 0;
+      beep(240, 0.06, "sine", 0.05);
+    }
+
+    // فحص النهاية
+    var low = false;
+    for (var rr = state.rows - 1; rr >= 0; rr--) {
+      for (var k = 0; k < rowCols(rr); k++) {
+        if (state.grid[rr][k] !== null && cellY(rr) + R > DEADLINE) low = true;
+      }
+      if (low) break;
+    }
+    if (low) { gameOver(); return; }
+
+    if (countBubbles() === 0) { levelClear(); return; }
+
+    // فقاعة جديدة
+    state.current = state.next;
+    state.next = newShot();
+    // ضمان وجود لون متاح من الفقاعات الحالية إن أمكن
+    state.current = pickUsefulColor(state.current);
+  }
+
+  function pickUsefulColor(color) {
+    var present = {};
+    for (var r = 0; r < state.rows; r++) for (var c = 0; c < rowCols(r); c++) {
+      if (state.grid[r][c] !== null) present[state.grid[r][c]] = true;
+    }
+    if (present[color]) return color;
+    var keys = Object.keys(present);
+    if (!keys.length) return color;
+    return Number(keys[Math.floor(Math.random() * keys.length)]);
+  }
+
+  /* ============ الجزيئات والاهتزاز ============ */
+  function burst(x, y, color) {
+    for (var i = 0; i < 12; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = 40 + Math.random() * 160;
+      state.particles.push({
+        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+        life: 0.5 + Math.random() * 0.3, max: 0.8, color: color || COLORS[0], size: 2 + Math.random() * 3
+      });
+    }
+    state.shake = Math.min(14, state.shake + 3);
+  }
+
+  function updateParticles(dt) {
+    for (var i = state.particles.length - 1; i >= 0; i--) {
+      var p = state.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { state.particles.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 240 * dt;
+    }
+    for (var j = state.falling.length - 1; j >= 0; j--) {
+      var f = state.falling[j];
+      f.vy += 900 * dt;
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      f.rot += f.vr * dt;
+      if (f.y > H + 60) state.falling.splice(j, 1);
+    }
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 30);
+  }
+
+  /* ============ النقاط والأحداث ============ */
+  function addScore(n) {
+    state.score += n;
+    if (state.score > state.best) {
+      state.best = state.score;
+      localStorage.setItem("fatouh_bubbles_best", String(state.best));
+    }
+    updateHud();
+  }
+
+  function updateHud() {
+    document.getElementById("score").textContent = state.score;
+    document.getElementById("level").textContent = state.level;
+    document.getElementById("best").textContent = state.best;
+  }
+
+  function showToast(text) {
+    var t = document.getElementById("toast");
+    t.textContent = text;
+    t.classList.add("show");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () { t.classList.remove("show"); }, 700);
+  }
+
+  function gameOver() {
+    state.over = true; state.running = false; state.shot = null;
+    document.getElementById("overText").textContent =
+      "نقاطك: " + state.score + " — العالم " + state.level + ". الأفضل: " + state.best;
+    show("overlayOver");
+    beep(180, 0.35, "sawtooth", 0.06);
+  }
+
+  function levelClear() {
+    state.running = false; state.shot = null;
+    addScore(100 * state.level);
+    document.getElementById("winText").textContent =
+      "مكافأة إتمام العالم: " + (100 * state.level) + " نقطة. مجموعك: " + state.score;
+    show("overlayWin");
+    beep(880, 0.2, "sine", 0.06);
+    setTimeout(function () { beep(1100, 0.25, "sine", 0.06); }, 150);
+  }
+
+  function show(id) {
+    var ids = ["overlayStart", "overlayPause", "overlayOver", "overlayWin"];
+    for (var i = 0; i < ids.length; i++) document.getElementById(ids[i]).classList.add("hidden");
+    document.getElementById(id).classList.remove("hidden");
+  }
+  function hideAll() {
+    var ids = ["overlayStart", "overlayPause", "overlayOver", "overlayWin"];
+    for (var i = 0; i < ids.length; i++) document.getElementById(ids[i]).classList.add("hidden");
+  }
+
+  /* ============ بدء/إعادة ============ */
+  function startGame(level) {
+    state.score = 0;
+    state.level = level || 1;
+    state.over = false;
+    state.paused = false;
+    state.combo = 0;
+    state.falling = [];
+    state.particles = [];
+    state.shot = null;
+    newGrid();
+    state.current = newShot();
+    state.next = newShot();
+    state.running = true;
+    updateHud();
+    hideAll();
+  }
+
+  function pauseGame() {
+    if (!state.running || state.paused) return;
+    state.paused = true;
+    show("overlayPause");
+  }
+  function resumeGame() {
+    if (!state.running || !state.paused) return;
+    state.paused = false;
+    hideAll();
+  }
+
+  /* ============ الرسم ============ */
+  function drawBackground() {
+    var g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#161d47");
+    g.addColorStop(1, "#0a0e24");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // نجوم خفيفة
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    for (var i = 0; i < 28; i++) {
+      var sx = (i * 97 % W) + Math.sin(state.time * 0.3 + i) * 3;
+      var sy = (i * 173 % H);
+      var r = 0.6 + (i % 3) * 0.5;
+      ctx.fillStyle = i % 4 === 0 ? "#ffd166" : "#8fa4ff";
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawBubble(x, y, colorIndex, radius, alpha) {
+    var color = COLORS[colorIndex] || COLORS[0];
+    ctx.save();
+    if (alpha != null) ctx.globalAlpha = alpha;
+    var grd = ctx.createRadialGradient(x - radius * 0.35, y - radius * 0.4, radius * 0.1, x, y, radius);
+    grd.addColorStop(0, "#ffffff");
+    grd.addColorStop(0.25, color);
+    grd.addColorStop(1, shade(color, -30));
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = grd;
+    ctx.fill();
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = "rgba(255,255,255,.35)";
+    ctx.stroke();
+
+    // لمعة
+    ctx.beginPath();
+    ctx.ellipse(x - radius * 0.32, y - radius * 0.38, radius * 0.26, radius * 0.16, -0.6, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function shade(hex, amt) {
+    var h = hex.replace("#", "");
+    var n = parseInt(h, 16);
+    var r = Math.max(0, Math.min(255, (n >> 16) + amt));
+    var g = Math.max(0, Math.min(255, ((n >> 8) & 0xff) + amt));
+    var b = Math.max(0, Math.min(255, (n & 0xff) + amt));
+    return "rgb(" + r + "," + g + "," + b + ")";
+  }
+
+  function drawAim() {
+    if (!state.running || state.paused || state.over || state.shot) return;
+    var dx = state.aimX - SHOOTER.x;
+    var dy = state.aimY - SHOOTER.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var maxAngle = 1.32;
+    var ang = Math.atan2(dy, dx);
+    var up = -Math.PI / 2;
+    var diff = ang - up;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (diff > maxAngle) diff = maxAngle;
+    if (diff < -maxAngle) diff = -maxAngle;
+    var a = up + diff;
+
+    // خط التصويب مع ارتداد الحوائط
+    var x = SHOOTER.x, y = SHOOTER.y;
+    var vx = Math.cos(a), vy = Math.sin(a);
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,255,255,.35)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 9]);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    var steps = 0;
+    while (steps < 600) {
+      x += vx * 7; y += vy * 7; steps++;
+      if (x < MARGIN + R) { x = MARGIN + R; vx *= -1; }
+      if (x > W - MARGIN - R) { x = W - MARGIN - R; vx *= -1; }
+      if (y < TOP + R) break;
+      // توقف عند أول فقاعة
+      var hit = false;
+      outer: for (var r = 0; r < state.rows; r++) {
+        for (var c = 0; c < rowCols(r); c++) {
+          if (state.grid[r][c] === null) continue;
+          var ddx = x - cellX(r, c), ddy = y - cellY(r);
+          if (ddx * ddx + ddy * ddy < (R * 1.9) * (R * 1.9)) { hit = true; break outer; }
+        }
+      }
+      ctx.lineTo(x, y);
+      if (hit) break;
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw() {
+    drawBackground();
+    ctx.save();
+    if (state.shake > 0) {
+      ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+    }
+
+    // خط الخطر
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,90,120,.55)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(MARGIN, DEADLINE);
+    ctx.lineTo(W - MARGIN, DEADLINE);
+    ctx.stroke();
+    ctx.restore();
+
+    // الفقاعات
+    for (var r = 0; r < state.rows; r++) {
+      for (var c = 0; c < rowCols(r); c++) {
+        var v = state.grid[r][c];
+        if (v !== null) drawBubble(cellX(r, c), cellY(r), v, R);
+      }
+    }
+
+    // الفقاعات المتساقطة
+    for (var i = 0; i < state.falling.length; i++) {
+      var f = state.falling[i];
+      drawBubble(f.x, f.y, f.color, R, 0.95);
+    }
+
+    // الفقاعة المنطلقة
+    if (state.shot) drawBubble(state.shot.x, state.shot.y, state.shot.color, R);
+
+    // الجزيئات
+    for (var j = 0; j < state.particles.length; j++) {
+      var p = state.particles[j];
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    drawAim();
+
+    // المدفع
+    ctx.save();
+    ctx.translate(SHOOTER.x, SHOOTER.y);
+    ctx.fillStyle = "rgba(255,255,255,.10)";
+    ctx.beginPath();
+    ctx.arc(0, 0, R + 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.25)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    if (state.running && !state.over) {
+      drawBubble(SHOOTER.x, SHOOTER.y, state.current, R);
+      // الفقاعة القادمة
+      ctx.save();
+      ctx.globalAlpha = 0.75;
+      ctx.fillStyle = "rgba(255,255,255,.08)";
+      ctx.beginPath();
+      ctx.arc(W - MARGIN - R - 4, SHOOTER.y, R + 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawBubble(W - MARGIN - R - 4, SHOOTER.y, state.next, R * 0.8, 0.9);
+
+      // تسمية "القادمة"
+      ctx.save();
+      ctx.fillStyle = "rgba(220,230,255,.7)";
+      ctx.font = "bold 11px Tahoma, Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("القادمة", W - MARGIN - R - 4, SHOOTER.y + R + 22);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  /* ============ الحلقة ============ */
+  var last = 0;
+  function loop(ts) {
+    var dt = Math.min(0.033, (ts - last) / 1000 || 0.016);
+    last = ts;
+    state.time += dt;
+
+    if (state.running && !state.paused && !state.over) {
+      updateShot(dt);
+    }
+    updateParticles(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  /* ============ الإدخال ============ */
+  function pointerPos(evt) {
+    var rect = canvas.getBoundingClientRect();
+    var clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+    var clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+    return {
+      x: (clientX - rect.left) * (W / rect.width),
+      y: (clientY - rect.top) * (H / rect.height)
+    };
+  }
+
+  function onMove(evt) {
+    var p = pointerPos(evt);
+    state.aimX = p.x; state.aimY = p.y;
+  }
+  function onDown(evt) {
+    evt.preventDefault();
+    if (!state.running || state.paused || state.over) return;
+    state.aiming = true;
+    onMove(evt);
+  }
+  function onUp(evt) {
+    if (!state.aiming) return;
+    state.aiming = false;
+    shoot();
+  }
+
+  canvas.addEventListener("pointerdown", function (e) { onDown(e); });
+  canvas.addEventListener("pointermove", function (e) { if (state.aiming) onMove(e); else onMove(e); });
+  window.addEventListener("pointerup", function (e) { onUp(e); });
+
+  // دعم اللمس للأجهزة القديمة
+  canvas.addEventListener("touchstart", function (e) { e.preventDefault(); onDown(e); }, { passive: false });
+  canvas.addEventListener("touchmove", function (e) { e.preventDefault(); onMove(e); }, { passive: false });
+  canvas.addEventListener("touchend", function (e) { e.preventDefault(); onUp(e); }, { passive: false });
+
+  window.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowLeft") { state.aimX -= 26; e.preventDefault(); }
+    if (e.key === "ArrowRight") { state.aimX += 26; e.preventDefault(); }
+    if (e.key === " " || e.key === "Enter") { shoot(); e.preventDefault(); }
+    if (e.key === "p" || e.key === "P") { state.paused ? resumeGame() : pauseGame(); }
+  });
+
+  /* ============ الأزرار ============ */
+  document.getElementById("btnStart").addEventListener("click", function () { startGame(1); });
+  document.getElementById("btnRetry").addEventListener("click", function () { startGame(1); });
+  document.getElementById("btnNext").addEventListener("click", function () { startGame(state.level + 1); });
+  document.getElementById("btnRestartP").addEventListener("click", function () { startGame(1); });
+  document.getElementById("btnResume").addEventListener("click", resumeGame);
+  document.getElementById("btnPause").addEventListener("click", function () {
+    if (state.paused) resumeGame(); else pauseGame();
+  });
+  document.getElementById("btnSwap").addEventListener("click", function () {
+    if (!state.running || state.paused || state.over || state.shot) return;
+    var t = state.current; state.current = state.next; state.next = t;
+    beep(400, 0.05, "sine", 0.04);
+  });
+  document.getElementById("btnSound").addEventListener("click", function () {
+    state.sound = !state.sound;
+    this.textContent = "الصوت: " + (state.sound ? "يعمل" : "متوقف");
+  });
+  document.getElementById("btnHow").addEventListener("click", function () {
+    alert("الطريقة:\n• حرّك المؤشر أو اسحب إصبعك لتوجيه الفقاعة، ثم انقر أو اترك لتطلق.\n• الفقاعة تلتصق بأول فقاعة تلمسها.\n• اجمع 3 فقاعات فأكثر من نفس اللون فتنفجر.\n• كل فقاعة تبقى معلّقة بلا سند بعد الانفجار تسقط وتزيد نقاطك.\n• إذا وصلت الفقاعات إلى الخط الأحمر تنتهي اللعبة.\n• الفراغ قلّل عدد الفقاعات لإنهاء العالم والانتقال إلى التالي.");
+  });
+
+  /* ============ البدء ============ */
+  updateHud();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
