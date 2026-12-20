@@ -1,6 +1,8 @@
 name: بناء لعبة فقاعات فتووح APK
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -22,12 +24,17 @@ jobs:
           java-version: '21'
 
       - name: تنصيب الحزم
-        run: npm install --no-audit --no-fund
+        run: |
+          npm install --no-audit --no-fund
+          npm install @capacitor/core @capacitor/cli @capacitor/android
 
       - name: تجهيز ملفات الويب وإعداد Capacitor
         run: |
           mkdir -p www
           cp index.html www/index.html
+          cp manifest.json www/ 2>/dev/null || true
+          cp sw.js www/ 2>/dev/null || true
+          cp -r assets www/ 2>/dev/null || true
           cat > capacitor.config.json <<'JSON'
           {
             "appId": "site.pally.fatouhbubbles",
@@ -40,7 +47,8 @@ jobs:
           JSON
 
       - name: إضافة منصة أندرويد
-        run: npx cap add android
+        run: |
+          if [ ! -d "android" ]; then npx cap add android; fi
 
       - name: مزامنة اللعبة إلى المشروع
         run: npx cap sync android
