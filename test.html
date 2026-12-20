@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<body style="background:#151a3a;color:white;text-align:center;padding:50px;font-family:Tahoma">
+<h1>تجربة الزر</h1>
+<button id="btnStart" style="padding:15px 30px;font-size:20px;background:#ffd166;border:0;border-radius:12px;font-weight:bold">ابدأ اللعب</button>
+<p id="msg">لسه ما ضغطت</p>
+<script>
+document.getElementById("btnStart").onclick = function(){
+  document.getElementById("msg").textContent = "ممتاز! الزر اشتغل ✅";
+  alert("الزر اشتغل!");
+};
+</script>
+</body>
+</html>
